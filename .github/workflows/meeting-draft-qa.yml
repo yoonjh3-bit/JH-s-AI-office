@@ -1,0 +1,34 @@
+name: Meeting draft QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'meeting/draft-v14.html'
+      - 'meeting/qa/test_draft.py'
+      - '.github/workflows/meeting-draft-qa.yml'
+permissions:
+  contents: read
+jobs:
+  browser-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install Playwright
+        run: |
+          python3 -m venv /tmp/meeting-qa
+          /tmp/meeting-qa/bin/pip install playwright==1.51.0
+          /tmp/meeting-qa/bin/python -m playwright install --with-deps chromium
+      - name: Test draft with synthetic data
+        run: /tmp/meeting-qa/bin/python meeting/qa/test_draft.py
+  public-https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check published draft URL
+        run: |
+          curl --fail --location --retry 2 --connect-timeout 10 --max-time 30 --output /tmp/meeting.html --write-out 'HTTP %{http_code}\n' 'https://yoonjh3-bit.github.io/JH-s-AI-office/meeting/draft-v14.html'
+          grep -q 'MEETING STUDIO.*DRAFT' /tmp/meeting.html
