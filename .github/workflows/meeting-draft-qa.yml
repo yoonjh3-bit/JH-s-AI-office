@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - 'meeting/draft-v14.html'
-      - 'meeting/qa/test_draft.py'
+      - 'meeting/qa/**'
+      - 'meeting/asr-worker.mjs'
+      - 'meeting/asr/**'
+      - 'meeting/models/**'
+      - 'meeting/vendor/**'
       - '.github/workflows/meeting-draft-qa.yml'
 permissions:
   contents: read
@@ -28,7 +32,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Check published draft URL
         run: |
           curl --fail --location --retry 2 --connect-timeout 10 --max-time 30 --output /tmp/meeting.html --write-out 'HTTP %{http_code}\n' 'https://yoonjh3-bit.github.io/JH-s-AI-office/meeting/draft-v14.html'
           grep -q 'MEETING STUDIO.*DRAFT' /tmp/meeting.html
+      - name: Compare published draft with checked-out source
+        run: |
+          sha256sum meeting/draft-v14.html /tmp/meeting.html
+          if cmp -s meeting/draft-v14.html /tmp/meeting.html; then
+            echo 'Published draft matches source'
+          else
+            echo '::warning::Published draft differs from checked-out source (deployment may be pending)'
+            exit 1
+          fi
