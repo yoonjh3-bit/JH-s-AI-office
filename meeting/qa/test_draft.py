@@ -68,6 +68,22 @@ try:
             page.get_by_role("button", name="음성 저장", exact=True).click()
         assert Path(d.value.path()).read_bytes() == data, "restored WAV differs"
         print("PASS: restored audio bytes identical", flush=True)
+        # Exercise the real UI and Worker protocol with a deterministic local stub.
+        # This is not a speech-recognition accuracy test.
+        original = page.locator("#transcript").input_value()
+        worker_url = f"http://127.0.0.1:{server.server_port}/meeting/asr-worker.mjs"
+        page.route(worker_url, lambda r: r.fulfill(status=200, content_type="text/javascript", body="self.onmessage=({data})=>{if(!(data.pcm instanceof Float32Array)||data.pcm.length!==16000){self.postMessage({type:'error',message:'bad PCM'});return;}self.postMessage({type:'result',text:'합성 전사 테스트'});};self.postMessage({type:'ready'});"))
+        page.locator("#localASR").click()
+        check("ASR stub success and PCM conversion", lambda: expect(page.locator("#asrStatus")).to_contain_text("전사 초안 완료"))
+        check("ASR appends without overwriting transcript", lambda: expect(page.locator("#transcript")).to_have_value(original + ("\n" if original else "") + "합성 전사 테스트"))
+        page.unroute(worker_url)
+        preserved = page.locator("#transcript").input_value()
+        page.route(worker_url, lambda r: r.fulfill(status=200, content_type="text/javascript", body="self.postMessage({type:'error',message:'QA synthetic failure'});"))
+        page.locator("#localASR").click()
+        check("ASR failure surfaced", lambda: expect(page.locator("#asrStatus")).to_contain_text("QA synthetic failure"))
+        check("ASR failure preserves transcript", lambda: expect(page.locator("#transcript")).to_have_value(preserved))
+        check("ASR button restored after failure", lambda: expect(page.locator("#localASR")).to_be_enabled())
+        page.unroute(worker_url)
         page.locator("#consent").check()
         page.locator("#speechOpt").uncheck()
         page.locator("#start").click()
