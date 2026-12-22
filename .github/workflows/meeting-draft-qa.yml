@@ -8,6 +8,7 @@ on:
       - 'meeting/qa/**'
       - 'meeting/asr-worker.mjs'
       - 'meeting/asr/**'
+      - 'meeting/asr-assets/**'
       - 'meeting/models/**'
       - 'meeting/vendor/**'
       - '.github/workflows/meeting-draft-qa.yml'
